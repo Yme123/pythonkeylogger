@@ -1,0 +1,77 @@
+from pynput import keyboard
+import datetime
+import os
+import threading
+
+LOG_FILE = "keylog.txt"
+is_recording = True
+lock = threading.Lock()
+
+def banner():
+    print("=" * 60)
+    print(" KeySessionLogger — transparent key recorder")
+    print(" Recording starts immediately.")
+    print(" Type 'stop' or press ESC to end.")
+    print("=" * 60)
+
+def write_log(entry: str):
+    """Append text to log file safely."""
+    with lock, open(LOG_FILE, "a", encoding="utf-8") as f:
+        f.write(entry)
+        f.flush()
+
+def on_press(key):
+    global is_recording
+    ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    try:
+        name = key.char
+    except AttributeError:
+        name = str(key)
+
+    # Stop program if ESC pressed
+    if key == keyboard.Key.esc:
+        print("\n[INFO] ESC detected — exiting logger.")
+        return False
+
+    # Check if user typed 'stop'
+    if name:
+        buffer.append(name)
+        if ''.join(buffer[-4:]).lower() == "stop":
+            is_recording = False
+            buffer.clear()
+            print("[LOGGER] Recording stopped.")
+            write_log(f"\n=== Recording stopped {ts} ===\n")
+            return
+    else:
+        buffer.append(str(key))
+
+    # Log pressed keys
+    if is_recording:
+        if name in ["\r", "\n"]:
+            write_log("\n")
+        elif name == " ":
+            write_log(" ")
+        else:
+            write_log(name)
+
+def main():
+    global buffer
+    buffer = []
+
+    banner()
+    ts = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    write_log(f"\n=== Recording started {ts} ===\n")
+
+    if os.path.exists(LOG_FILE):
+        print(f"[INFO] Existing log file '{LOG_FILE}' found. Appending new session.\n")
+    else:
+        print(f"[INFO] Creating new log file '{LOG_FILE}'.\n")
+
+    with keyboard.Listener(on_press=on_press) as listener:
+        listener.join()
+
+    print("[DONE] Exited cleanly. Log saved to keylog.txt.")
+
+if __name__ == "__main__":
+    main()
